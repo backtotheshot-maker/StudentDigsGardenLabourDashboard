@@ -235,6 +235,15 @@ How it's worked out (`fuelAllowances()` in `derive.js`):
 - Rates are `fuel_rate` / `fuel_rate_over` in `business_settings`, so if HMRC
   changes them you can update the numbers there.
 
+**Paying drives.** Every completed drive whose fuel hasn't been paid shows
+on that student's card in Payments → "Send it", under "Fuel · drives at
+55p/mile", each with its own tick box, just like jobs. A card appears even
+if none of the student's jobs are waiting. Pressing "Mark … paid" marks the
+ticked drives paid (`jobs.fuel_paid`, `fuel_paid_amount`, `fuel_paid_at`),
+locking in the amount paid. Unticked drives stay for next time. Paid drives
+show "· paid" in the Jobs list's Fuel column. Step 2 shows each student's
+fuel in its own column; it isn't taken off the job margin there.
+
 Homeowners need a location (`clients.lat` / `lng`). When the dashboard loads
 it finds any homeowner without one whose address contains a postcode, looks
 it up on postcodes.io and saves it, so new clients added through the app are

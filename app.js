@@ -1,5 +1,5 @@
 import { fetchAll, locateHomeowners, markJobDone, setReview, confirmAll as dbConfirmAll, nudgeHandover, sendPaymentRun, updateEmployeeBank, addExpense, stopExpense, deleteExpense } from './db.js';
-import { enrichJobs, readySummary, paymentGroups } from './derive.js';
+import { enrichJobs, readySummary, paymentGroups, fuelDue } from './derive.js';
 import { state, setState, goScreen } from './state.js';
 import { renderLeftRail, renderRightRail } from './rails.js';
 import { renderHome } from './home.js';
@@ -211,33 +211,35 @@ function onClick(e) {
       render();
       break;
     case 'send-payment-student': {
-      // Pays just one student: only their ticked jobs are marked paid, and
-      // only their top-up is cleared. Everyone else stays waiting.
+      // Pays just one student: only their ticked jobs and drives are marked
+      // paid, and only their top-up is cleared. Everyone else stays waiting.
       const empId = t.dataset.emp;
-      const groups = paymentGroups(readySummary(jobs()).jobs, state.topUps, state.payExcluded);
+      const all = jobs();
+      const groups = paymentGroups(readySummary(all).jobs, state.topUps, state.payExcluded, fuelDue(state.db, all));
       const g = groups.find((x) => x.employee.id === empId);
-      if (!g || !g.jobs.length) break;
+      if (!g || !g.count) break;
       const topUps = { ...state.topUps };
       delete topUps[empId];
       withRefresh(async () => {
-        await sendPaymentRun([{ jobIds: g.jobs.map((j) => j.id) }]);
-        setState({ topUps, lastPaid: { name: g.employee.name, total: g.pay, jobs: g.jobs.length } });
+        await sendPaymentRun([{ jobIds: g.jobs.map((j) => j.id), fuel: g.fuel.map((f) => ({ jobId: f.job.id, amount: f.amount })) }]);
+        setState({ topUps, lastPaid: { name: g.employee.name, total: g.pay, jobs: g.jobs.length, drives: g.fuel.length } });
       });
       break;
     }
     case 'send-payment': {
-      const groups = paymentGroups(readySummary(jobs()).jobs, state.topUps, state.payExcluded).filter((g) => g.jobs.length);
+      const all = jobs();
+      const groups = paymentGroups(readySummary(all).jobs, state.topUps, state.payExcluded, fuelDue(state.db, all)).filter((g) => g.count);
       if (!groups.length) break;
       const snapshot = {
         total: groups.reduce((s, g) => s + g.pay, 0),
         students: groups.length,
       };
-      const jobRows = groups.map((g) => ({ jobIds: g.jobs.map((j) => j.id) }));
+      const rows = groups.map((g) => ({ jobIds: g.jobs.map((j) => j.id), fuel: g.fuel.map((f) => ({ jobId: f.job.id, amount: f.amount })) }));
       const topUps = { ...state.topUps };
       for (const g of groups) delete topUps[g.employee.id];
       withRefresh(async () => {
-        // Just flips the ticked jobs to paid — unticked jobs stay waiting.
-        await sendPaymentRun(jobRows);
+        // Just flips the ticked jobs/drives to paid — unticked ones stay waiting.
+        await sendPaymentRun(rows);
         setState({ paid: true, topUps, lastPaid: null, sentSnapshot: snapshot });
       });
       break;

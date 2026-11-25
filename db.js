@@ -93,11 +93,22 @@ export async function nudgeHandover(clientId) {
 // Only `jobs.paid` changes here — jobs.status stays 'completed' (the
 // employee app's value), so the employee app's own reads/writes are never
 // touched by a payment run.
+// Each row: { jobIds: [...], fuel: [{ jobId, amount }] } — jobIds are marked
+// paid; each drive is marked fuel_paid with the amount paid for it locked in.
 export async function sendPaymentRun(rows) {
-  const jobIds = rows.flatMap((row) => row.jobIds);
-  if (!jobIds.length) return;
-  const { error } = await client.from('jobs').update({ paid: true }).in('id', jobIds);
-  if (error) throw error;
+  const jobIds = rows.flatMap((row) => row.jobIds || []);
+  if (jobIds.length) {
+    const { error } = await client.from('jobs').update({ paid: true }).in('id', jobIds);
+    if (error) throw error;
+  }
+  const fuel = rows.flatMap((row) => row.fuel || []);
+  const at = new Date().toISOString();
+  for (const f of fuel) {
+    const { error } = await client.from('jobs')
+      .update({ fuel_paid: true, fuel_paid_amount: Math.round(f.amount * 100) / 100, fuel_paid_at: at })
+      .eq('id', f.jobId);
+    if (error) throw error;
+  }
 }
 
 // ---- expenses ---------------------------------------------------------------

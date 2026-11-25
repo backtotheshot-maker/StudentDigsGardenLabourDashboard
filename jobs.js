@@ -28,7 +28,7 @@ export function renderJobs(state) {
     const f = fuel.byJob[j.id];
     if (!f) return '<span style="color:var(--color-neutral-500)">—</span>';
     if (f.missing) return '<span style="font-size:11px;color:var(--color-accent-2-800)">Add postcode</span>';
-    return `${hours(f.miles).replace(' hrs', ' mi')}<div style="font-size:11px;color:var(--color-neutral-700)">${money(f.amount)}</div>`;
+    return `${hours(f.miles).replace(' hrs', ' mi')}<div style="font-size:11px;color:var(--color-neutral-700)">${money(f.amount)}${f.paid ? ' · paid' : ''}</div>`;
   };
   const ft = fuel.ready ? fuelTotals(state.db, jobs, fuel) : null;
   const fuelEmp = state.db.employees.find((e) => e.id === fuel.employeeId);

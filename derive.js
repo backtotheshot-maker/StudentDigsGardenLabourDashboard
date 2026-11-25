@@ -67,17 +67,24 @@ export function readySummary(jobs) {
 // and aren't marked paid. Shared by the payments screen (what's shown) and
 // app.js (what's marked paid), so both always agree on who's being paid and
 // for how much.
-export function paymentGroups(readyJobs, topUps = {}, excluded = {}) {
+export function paymentGroups(readyJobs, topUps = {}, excluded = {}, fuelItems = []) {
   const byEmp = {};
-  for (const j of readyJobs) (byEmp[j.employee_id] ||= { employee: j.employee, jobs: [] }).jobs.push(j);
+  for (const j of readyJobs) (byEmp[j.employee_id] ||= { employee: j.employee, jobs: [], fuel: [] }).jobs.push(j);
+  // Drives (fuel allowance) owed to a student join their card too, even when
+  // none of their jobs are waiting — each drive is paid on its own, keyed
+  // 'fuel:<jobId>' in `excluded` so it can be ticked/unticked separately.
+  for (const f of fuelItems) (byEmp[f.job.employee_id] ||= { employee: f.job.employee, jobs: [], fuel: [] }).fuel.push(f);
   return Object.values(byEmp)
     .filter((g) => g.employee)
     .map((g) => {
       const allJobs = g.jobs.sort((a, b) => a.date.localeCompare(b.date));
       const selected = allJobs.filter((j) => !excluded[j.id]);
+      const allFuel = g.fuel.sort((a, b) => a.job.date.localeCompare(b.job.date));
+      const fuel = allFuel.filter((f) => !excluded['fuel:' + f.job.id]);
       const basePay = selected.reduce((s, j) => s + j.pay, 0);
+      const fuelPay = fuel.reduce((s, f) => s + f.amount, 0);
       const topUp = selected.length ? (topUps[g.employee.id] || 0) : 0;
-      return { employee: g.employee, allJobs, jobs: selected, pay: basePay + topUp, topUp };
+      return { employee: g.employee, allJobs, jobs: selected, allFuel, fuel, fuelPay, pay: basePay + fuelPay + topUp, topUp, count: selected.length + fuel.length };
     })
     .sort((a, b) => a.employee.name.localeCompare(b.employee.name));
 }
@@ -348,6 +355,9 @@ export function fuelAllowances(db, jobs) {
     const used = usedByYear[ty] || 0;
     const atFull = Math.max(0, Math.min(f.miles, 10000 - used));
     f.amount = atFull * rate + (f.miles - atFull) * rateOver;
+    // Once a drive has been paid, the amount paid is what it's worth — later
+    // changes to rates or locations never rewrite history.
+    if (j.fuel_paid) { f.paid = true; if (j.fuel_paid_amount != null) f.amount = Number(j.fuel_paid_amount); }
     usedByYear[ty] = used + f.miles;
   }
   return { byJob, employeeId: empId, ready: true };
@@ -366,4 +376,15 @@ export function fuelTotals(db, jobs, fuel) {
     miles += f.miles; amount += f.amount; count++;
   }
   return { miles, amount, count, missing, taxYear: `${ty}/${String(ty + 1).slice(2)}` };
+}
+
+// Drives still owed: completed jobs for the fuel student whose fuel hasn't
+// been paid yet (and whose homeowner has a location, so it can be priced).
+export function fuelDue(db, jobs) {
+  const fuel = fuelAllowances(db, jobs);
+  return jobs
+    .filter((j) => j.status === 'completed' && !j.fuel_paid)
+    .map((j) => ({ job: j, f: fuel.byJob[j.id] }))
+    .filter(({ f }) => f && !f.missing && f.amount > 0)
+    .map(({ job, f }) => ({ job, miles: f.miles, amount: f.amount }));
 }
