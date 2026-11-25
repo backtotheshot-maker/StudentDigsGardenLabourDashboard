@@ -213,6 +213,34 @@ more in it than fits on screen, it scrolls on its own. On narrow screens
 (under 1000px wide), where the columns stack, they go back to scrolling
 normally. This is the `.rail-fixed` class at the bottom of `modernist.css`.
 
+## Fuel allowance (Sam Reeve's jobs)
+
+The Jobs list has a **Fuel** column showing, for each of Sam Reeve's jobs,
+the miles driven and what that's worth at HMRC's approved rate (55p a mile
+for the first 10,000 miles in a tax year, 25p after). Other students' jobs
+show "—". A box at the top of Jobs totals the current tax year's completed
+jobs, and the job panel on the right shows the figure for the selected job.
+
+How it's worked out (`fuelAllowances()` in `derive.js`):
+
+- Trips start and end at the base postcode in `business_settings`
+  (`fuel_base_postcode`, `fuel_base_lat/lng` — currently 4 Denmark Road,
+  EX1 1SL). Whose jobs count is `fuel_employee_id`.
+- Each day is one round: base → each job in start-time order → back to base.
+  So two jobs on one day aren't counted as two separate round trips; each
+  job gets the leg that got you there, and the last job of the day also gets
+  the drive home.
+- Distances are straight-line × `fuel_road_factor` (1.3) to allow for roads
+  not being straight. They're good estimates, not satnav miles.
+- Rates are `fuel_rate` / `fuel_rate_over` in `business_settings`, so if HMRC
+  changes them you can update the numbers there.
+
+Homeowners need a location (`clients.lat` / `lng`). When the dashboard loads
+it finds any homeowner without one whose address contains a postcode, looks
+it up on postcodes.io and saves it, so new clients added through the app are
+covered automatically as long as their address has a postcode. Jobs for a
+homeowner with no postcode show "Add postcode".
+
 ## "To chase" panel — Joe Hammond only
 
 The "To chase" panel on the right only lists homeowners handed over to Joe

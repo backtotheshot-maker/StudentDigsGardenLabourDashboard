@@ -1,6 +1,6 @@
 import { money, hours, dayLabel, fmtTime, tagStyle, statusTone, escapeHtml, workLabel } from './utils.js';
 import { CHASE_EMPLOYEE_IDS } from './config.js';
-import { enrichJobs, handoverList, owedSummary, jobsOnDate, jobsInMonth } from './derive.js';
+import { enrichJobs, fuelAllowances, handoverList, owedSummary, jobsOnDate, jobsInMonth } from './derive.js';
 
 const NAV = [
   { screen: 'home', label: 'Home' },
@@ -60,7 +60,7 @@ export function renderRightRail(state) {
 
   let top;
   if (selectedJob) {
-    top = jobPanel(selectedJob);
+    top = jobPanel(selectedJob, state);
   } else {
     top = dayPanel(state, jobs);
   }
@@ -73,8 +73,9 @@ export function renderRightRail(state) {
   </aside>`;
 }
 
-function jobPanel(j) {
+function jobPanel(j, state) {
   const { tone, label } = statusTone(j.stage);
+  const f = state ? fuelAllowances(state.db, enrichJobs(state.db)).byJob[j.id] : null;
   const facts = [
     { label: 'When', value: `${dayLabel(j.date)}, ${fmtTime(j.start_time)}` },
     { label: 'Length', value: hours(j.hours) },
@@ -84,6 +85,7 @@ function jobPanel(j) {
     { label: 'Your margin', value: money(j.billed - j.pay) },
     { label: 'Status', value: `<span style="${tagStyle(tone)}">${label}</span>` },
   ];
+  if (f) facts.push({ label: 'Fuel allowance', value: f.missing ? 'Add a postcode to their address' : `${hours(f.miles).replace(' hrs', ' mi')} · ${money(f.amount)}` });
   const action = j.stage === 'done' ? 'Pay this job' : 'Payment run';
   return `
   <div>

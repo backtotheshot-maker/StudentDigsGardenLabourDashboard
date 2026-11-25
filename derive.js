@@ -276,3 +276,94 @@ export function monthToDate(db, jobs, year, month0, day) {
   }
   return { revenue, profit: revenue - payCosts - expenses };
 }
+
+// ---- fuel allowance ---------------------------------------------------------
+// Mileage for one student's jobs (business_settings.fuel_employee_id — Sam
+// Reeve), from their base postcode (fuel_base_lat/lng). Each day's jobs are
+// driven as one round: base → first job → next job … → back to base, in
+// start-time order, so two jobs on the same day aren't double-counted. Each
+// job carries the leg that gets you to it; the day's last job also carries
+// the drive home. Distances are straight-line × fuel_road_factor (1.3 by
+// default, a standard allowance for roads not being straight) — estimates,
+// not satnav miles. Money uses HMRC's approved rates: fuel_rate (55p) for the
+// first 10,000 miles in each tax year (6 April – 5 April), fuel_rate_over
+// (25p) after that.
+const R_MILES = 3958.8;
+function crowMiles(a, b) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R_MILES * Math.asin(Math.sqrt(h));
+}
+
+function taxYearStart(dateIso) {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const afterApr6 = m > 4 || (m === 4 && d >= 6);
+  return afterApr6 ? y : y - 1;
+}
+
+// Returns { byJob: { [jobId]: { miles, amount } | { missing: true } },
+//           employeeId, ready }
+export function fuelAllowances(db, jobs) {
+  const s = db.settings || {};
+  const empId = s.fuel_employee_id;
+  const base = s.fuel_base_lat != null && s.fuel_base_lng != null ? { lat: Number(s.fuel_base_lat), lng: Number(s.fuel_base_lng) } : null;
+  const byJob = {};
+  if (!empId || !base) return { byJob, employeeId: empId, ready: false };
+
+  const factor = Number(s.fuel_road_factor ?? 1.3);
+  const rate = Number(s.fuel_rate ?? 0.55);
+  const rateOver = Number(s.fuel_rate_over ?? 0.25);
+  const road = (a, b) => crowMiles(a, b) * factor;
+
+  const mine = jobs.filter((j) => j.employee_id === empId);
+  const byDate = {};
+  for (const j of mine) (byDate[j.date] ||= []).push(j);
+
+  for (const dayJobs of Object.values(byDate)) {
+    dayJobs.sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
+    let prev = base;
+    let lastPlaced = null;
+    for (const j of dayJobs) {
+      const h = j.homeowner;
+      if (!h || h.lat == null || h.lng == null) { byJob[j.id] = { missing: true }; continue; }
+      const here = { lat: Number(h.lat), lng: Number(h.lng) };
+      byJob[j.id] = { miles: road(prev, here) };
+      prev = here;
+      lastPlaced = j;
+    }
+    if (lastPlaced) byJob[lastPlaced.id].miles += road(prev, base);
+  }
+
+  // Price the miles in date order so the 10,000-mile threshold falls on the
+  // right job; booked (future) jobs come after completed ones on equal dates.
+  const ordered = mine
+    .filter((j) => byJob[j.id] && !byJob[j.id].missing)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.start_time || '').localeCompare(b.start_time || ''));
+  const usedByYear = {};
+  for (const j of ordered) {
+    const f = byJob[j.id];
+    const ty = taxYearStart(j.date);
+    const used = usedByYear[ty] || 0;
+    const atFull = Math.max(0, Math.min(f.miles, 10000 - used));
+    f.amount = atFull * rate + (f.miles - atFull) * rateOver;
+    usedByYear[ty] = used + f.miles;
+  }
+  return { byJob, employeeId: empId, ready: true };
+}
+
+// Totals for completed jobs in the current tax year.
+export function fuelTotals(db, jobs, fuel) {
+  const today = isoDate(new Date());
+  const ty = taxYearStart(today);
+  let miles = 0, amount = 0, count = 0, missing = 0;
+  for (const j of jobs) {
+    if (j.employee_id !== fuel.employeeId || j.status !== 'completed' || taxYearStart(j.date) !== ty) continue;
+    const f = fuel.byJob[j.id];
+    if (!f) continue;
+    if (f.missing) { missing++; continue; }
+    miles += f.miles; amount += f.amount; count++;
+  }
+  return { miles, amount, count, missing, taxYear: `${ty}/${String(ty + 1).slice(2)}` };
+}

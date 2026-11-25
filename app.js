@@ -1,4 +1,4 @@
-import { fetchAll, markJobDone, setReview, confirmAll as dbConfirmAll, nudgeHandover, sendPaymentRun, updateEmployeeBank, addExpense, stopExpense, deleteExpense } from './db.js';
+import { fetchAll, locateHomeowners, markJobDone, setReview, confirmAll as dbConfirmAll, nudgeHandover, sendPaymentRun, updateEmployeeBank, addExpense, stopExpense, deleteExpense } from './db.js';
 import { enrichJobs, readySummary, paymentGroups } from './derive.js';
 import { state, setState, goScreen } from './state.js';
 import { renderLeftRail, renderRightRail } from './rails.js';
@@ -28,6 +28,11 @@ async function refresh() {
   try {
     const db = await fetchAll();
     setState({ db, loading: false });
+    // Fill in any homeowner locations missing (for the fuel allowance) in the
+    // background; reload once if any were found. Never blocks the dashboard.
+    locateHomeowners(db.clients)
+      .then(async (n) => { if (n) { setState({ db: await fetchAll() }); render(); } })
+      .catch((e) => console.warn('Homeowner lookup skipped:', e));
   } catch (err) {
     console.error(err);
     setState({ loading: false, error: err.message || String(err) });

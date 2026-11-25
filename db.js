@@ -120,3 +120,39 @@ export async function deleteExpense(id) {
   const { error } = await client.from('expenses').delete().eq('id', id);
   if (error) throw error;
 }
+
+// ---- homeowner locations ------------------------------------------------------
+// The fuel allowance needs each homeowner's location. Any homeowner without
+// one whose address contains a UK postcode gets looked up on postcodes.io
+// (free, no key) and saved, so new clients the student app adds are picked
+// up automatically next time the dashboard loads. Returns how many were saved.
+const POSTCODE_RE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i;
+
+export function postcodeIn(text) {
+  const m = POSTCODE_RE.exec(text || '');
+  return m ? `${m[1]} ${m[2]}`.toUpperCase() : null;
+}
+
+export async function locateHomeowners(clients) {
+  const todo = clients
+    .filter((c) => c.lat == null || c.lng == null)
+    .map((c) => ({ id: c.id, postcode: postcodeIn(c.address) || postcodeIn(c.city) }))
+    .filter((c) => c.postcode)
+    .slice(0, 100);
+  if (!todo.length) return 0;
+  const res = await fetch('https://api.postcodes.io/postcodes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postcodes: todo.map((c) => c.postcode) }),
+  });
+  if (!res.ok) return 0;
+  const { result } = await res.json();
+  let saved = 0;
+  for (let i = 0; i < todo.length; i++) {
+    const hit = result?.[i]?.result;
+    if (!hit) continue;
+    const { error } = await client.from('clients').update({ lat: hit.latitude, lng: hit.longitude }).eq('id', todo[i].id);
+    if (!error) saved++;
+  }
+  return saved;
+}

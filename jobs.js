@@ -1,5 +1,5 @@
 import { money, hours, dayLabel, fmtTime, tagStyle, statusTone, escapeHtml, workLabel } from './utils.js';
-import { enrichJobs } from './derive.js';
+import { enrichJobs, fuelAllowances, fuelTotals } from './derive.js';
 
 const FILTERS = [
   { key: 'booked', label: 'Booked' },
@@ -23,6 +23,22 @@ export function renderJobs(state) {
     paid: jobs.filter((j) => j.stage === 'paid').length,
     all: jobs.length,
   };
+  const fuel = fuelAllowances(state.db, jobs);
+  const fuelCell = (j) => {
+    const f = fuel.byJob[j.id];
+    if (!f) return '<span style="color:var(--color-neutral-500)">—</span>';
+    if (f.missing) return '<span style="font-size:11px;color:var(--color-accent-2-800)">Add postcode</span>';
+    return `${hours(f.miles).replace(' hrs', ' mi')}<div style="font-size:11px;color:var(--color-neutral-700)">${money(f.amount)}</div>`;
+  };
+  const ft = fuel.ready ? fuelTotals(state.db, jobs, fuel) : null;
+  const fuelEmp = state.db.employees.find((e) => e.id === fuel.employeeId);
+  const fuelSummary = ft ? `
+      <div style="display:inline-flex;gap:14px;flex-wrap:wrap;align-items:baseline;background:var(--color-neutral-100, #f4f4f2);padding:8px 12px;margin:0 0 14px;font-size:13px">
+        <span style="font-family:var(--font-heading);font-weight:800">Fuel allowance · ${escapeHtml(fuelEmp?.name || 'student')} · ${ft.taxYear} tax year</span>
+        <span>${hours(ft.miles).replace(' hrs', ' miles')} over ${ft.count} completed job${ft.count === 1 ? '' : 's'}</span>
+        <span style="font-family:var(--font-heading);font-weight:800">${money(ft.amount)} reclaimable</span>
+        ${ft.missing ? `<span style="color:var(--color-accent-2-800)">${ft.missing} job${ft.missing === 1 ? '' : 's'} need a postcode</span>` : ''}
+      </div>` : '';
   const stageMap = { booked: 'booked', to_pay: 'done', paid: 'paid' };
   const filtered = state.jobsFilter === 'all' ? jobs : jobs.filter((j) => j.stage === stageMap[state.jobsFilter]);
 
@@ -42,6 +58,7 @@ export function renderJobs(state) {
         <td style="text-align:right;font-family:var(--font-heading);font-weight:800">${money(j.pay)}</td>
         <td><span style="${tagStyle(tone)}">${label}</span></td>
         <td style="text-align:right;font-family:var(--font-heading);font-weight:800;color:var(--color-accent-700)">+${money(j.billed - j.pay)}</td>
+        <td style="text-align:right;font-size:13px;white-space:nowrap">${fuelCell(j)}</td>
         <td style="text-align:right">${showMarkDone ? `<button class="btn btn-ghost" data-act="mark-done" data-id="${j.id}">Mark done</button>` : ''}</td>
       </tr>`;
   }).join('');
@@ -50,11 +67,12 @@ export function renderJobs(state) {
     <div>
       <h1 style="font-size:32px;margin:0 0 2px">Jobs</h1>
       <p style="margin:0 0 12px;font-size:13px;color:var(--color-neutral-700)">${NOTES[state.jobsFilter]}</p>
+      ${fuelSummary}
       <div class="seg" style="margin-bottom:16px">${seg}</div>
       <div style="overflow-x:auto;border-top:2px solid var(--color-divider)">
-        <table class="table" style="min-width:760px">
-          <thead><tr><th>When</th><th>Homeowner</th><th>Student</th><th style="text-align:right">Hours</th><th style="text-align:right">Pay</th><th>Status</th><th style="text-align:right">Profit</th><th></th></tr></thead>
-          <tbody>${rows || `<tr><td colspan="8" style="padding:16px 0;color:var(--color-neutral-700)">Nothing here.</td></tr>`}</tbody>
+        <table class="table" style="min-width:840px">
+          <thead><tr><th>When</th><th>Homeowner</th><th>Student</th><th style="text-align:right">Hours</th><th style="text-align:right">Pay</th><th>Status</th><th style="text-align:right">Profit</th><th style="text-align:right" title="Miles driven from base and back, at HMRC's 55p a mile">Fuel</th><th></th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="9" style="padding:16px 0;color:var(--color-neutral-700)">Nothing here.</td></tr>`}</tbody>
         </table>
       </div>
     </div>`;
