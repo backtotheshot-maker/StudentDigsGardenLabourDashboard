@@ -8,6 +8,7 @@ export const state = {
   screen: 'home', // home | calendar | handovers | jobs | payments | students | homeowners
   // home
   showExpenseForm: false,
+  modal: null, // null | { type: 'add-student' } | { type: 'manual-job', empId?, jobId? }
   earnOffset: 0, // Home earnings chart: how many months back the 6-month window ends (0 = this month)
   earnSel: null, // 'YYYY-MM' of the month picked on the chart; null = this month
   // calendar

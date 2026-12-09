@@ -53,7 +53,7 @@ export function renderJobs(state) {
       <tr data-act="select-job" data-id="${j.id}" style="cursor:pointer">
         <td style="font-size:13px;white-space:nowrap">${dayLabel(j.date)}<div style="font-size:11px;color:var(--color-neutral-700)">${fmtTime(j.start_time)}</div></td>
         <td style="font-family:var(--font-heading);font-weight:800">${escapeHtml(j.homeowner?.name || '—')}<div style="font-size:11px;font-weight:400;color:var(--color-neutral-700)">${escapeHtml(workLabel(j))}</div></td>
-        <td style="font-size:13px">${escapeHtml(j.employee?.name || '—')}</td>
+        <td style="font-size:13px">${escapeHtml(j.employee?.name || '—')}${j.manual ? '<div style="font-size:11px;font-weight:800;color:var(--color-accent)">Added by you</div>' : ''}</td>
         <td style="text-align:right">${hours(j.hours)}</td>
         <td style="text-align:right;font-family:var(--font-heading);font-weight:800">${money(j.pay)}</td>
         <td><span style="${tagStyle(tone)}">${label}</span></td>
@@ -65,8 +65,13 @@ export function renderJobs(state) {
 
   return `
     <div>
-      <h1 style="font-size:32px;margin:0 0 2px">Jobs</h1>
-      <p style="margin:0 0 12px;font-size:13px;color:var(--color-neutral-700)">${NOTES[state.jobsFilter]}</p>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <h1 style="font-size:32px;margin:0 0 2px">Jobs</h1>
+          <p style="margin:0 0 12px;font-size:13px;color:var(--color-neutral-700)">${NOTES[state.jobsFilter]}</p>
+        </div>
+        ${state.db.employees.some((e) => e.logs_by_hand) ? '<button class="btn btn-secondary" data-act="open-manual-job">+ Log a job by hand</button>' : ''}
+      </div>
       ${fuelSummary}
       <div class="seg" style="margin-bottom:16px">${seg}</div>
       <div style="overflow-x:auto;border-top:2px solid var(--color-divider)">

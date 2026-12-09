@@ -167,3 +167,36 @@ export async function locateHomeowners(clients) {
   }
   return saved;
 }
+
+// ---- students and jobs added by hand ------------------------------------------
+const STUDENT_COLOURS = ['#2563eb', '#c2410c', '#7c3aed', '#0f766e', '#be185d', '#a16207', '#4d7c0f', '#0369a1'];
+
+export async function addEmployee({ name, city, phone, bank_name, bank_sort_code, bank_account_number, logs_by_hand }) {
+  const bank_last4 = bank_account_number ? String(bank_account_number).replace(/\s+/g, '').slice(-4) : null;
+  const color_hex = STUDENT_COLOURS[Math.floor(Math.random() * STUDENT_COLOURS.length)];
+  const { error } = await client.from('employees').insert({
+    name, city, phone, bank_name, bank_sort_code, bank_account_number, bank_last4,
+    logs_by_hand, color_hex, hourly_rate: EMPLOYEE_PAY_RATE, active: true,
+  });
+  if (error) throw error;
+}
+
+export async function addClient({ name, address, primary_employee_id, date }) {
+  const { data, error } = await client.from('clients')
+    .insert({ name, address, primary_employee_id, handed_over_date: date, first_booking_date: date })
+    .select('id').single();
+  if (error) throw error;
+  return data.id;
+}
+
+// A job logged by hand is saved already finished and confirmed (it comes from
+// a real card payment): status 'completed' — the app's own word, nothing new —
+// with what the homeowner paid as client_charge and the worked-out pay as
+// pay_amount, so every screen counts it exactly like an app job.
+export async function saveManualJob(id, row) {
+  const q = id
+    ? client.from('jobs').update(row).eq('id', id)
+    : client.from('jobs').insert({ ...row, status: 'completed', review_status: 'confirmed', manual: true, job_type: 'general_labour' });
+  const { error } = await q;
+  if (error) throw error;
+}

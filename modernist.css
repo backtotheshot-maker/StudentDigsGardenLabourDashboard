@@ -294,3 +294,12 @@ textarea.input { min-height: 90px; resize: vertical; }
 .earn-col.is-picked .earn-guide { opacity: 1; }
 .earn-col:focus { outline: none; }
 .earn-col:focus-visible .earn-hit { stroke: #1d4ed8; stroke-width: 2; }
+
+/* Two-way choice buttons in the pop-up forms (real radio buttons underneath,
+   so switching never loses what's been typed). */
+.sd-choice { position: relative; display: block; }
+.sd-choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.sd-choice span { display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding: 6px 12px; box-sizing: border-box; border: 1px solid var(--color-divider); background: var(--color-bg); color: var(--color-text); font: 600 14px var(--font-heading); }
+.sd-choice small { font-size: 11px; font-weight: 400; }
+.sd-choice input:checked + span { border: 2px solid var(--color-accent); background: var(--color-accent); color: var(--color-bg); font-weight: 800; }
+.sd-choice input:focus-visible + span { outline: 2px solid var(--color-accent); outline-offset: 2px; }

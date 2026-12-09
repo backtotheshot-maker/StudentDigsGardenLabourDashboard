@@ -1,4 +1,4 @@
-import { fetchAll, locateHomeowners, markJobDone, setReview, confirmAll as dbConfirmAll, nudgeHandover, sendPaymentRun, updateEmployeeBank, addExpense, stopExpense, deleteExpense } from './db.js';
+import { fetchAll, locateHomeowners, addEmployee, addClient, saveManualJob, markJobDone, setReview, confirmAll as dbConfirmAll, nudgeHandover, sendPaymentRun, updateEmployeeBank, addExpense, stopExpense, deleteExpense } from './db.js';
 import { enrichJobs, readySummary, paymentGroups, fuelDue } from './derive.js';
 import { state, setState, goScreen } from './state.js';
 import { renderLeftRail, renderRightRail } from './rails.js';
@@ -10,6 +10,8 @@ import { renderPayments } from './payments.js';
 import { renderStudents } from './students.js';
 import { renderHomeowners } from './homeowners.js';
 import { signOut } from './auth.js';
+import { renderAddStudentModal, renderManualJobModal, refreshManualFigures } from './manual.js';
+import { manualJobFigures } from './derive.js';
 import { escapeHtml, toDate } from './utils.js';
 
 const root = document.getElementById('app');
@@ -21,6 +23,7 @@ export async function mountApp() {
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
   root.addEventListener('input', onInput);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.modal) { setState({ modal: null }); render(); } });
 }
 
 async function refresh() {
@@ -88,7 +91,9 @@ function render() {
         <section style="flex:1 1 560px;min-width:0;padding:16px 24px 32px">${centre}</section>
         ${renderRightRail(state)}
       </div>
-    </div>`;
+    </div>
+    ${state.modal?.type === 'add-student' ? renderAddStudentModal(state) : ''}
+    ${state.modal?.type === 'manual-job' ? renderManualJobModal(state) : ''}`;
 
   if (focusKey) {
     const toFocus = root.querySelector(`[data-act="${focusKey}"]`);
@@ -244,6 +249,57 @@ function onClick(e) {
       });
       break;
     }
+    case 'open-add-student':
+      setState({ modal: { type: 'add-student' } });
+      render();
+      document.getElementById('ns-name')?.focus();
+      break;
+    case 'open-manual-job':
+      setState({ modal: { type: 'manual-job', empId: t.dataset.emp || null, jobId: t.dataset.job || null } });
+      render();
+      document.getElementById('mj-amount')?.focus();
+      break;
+    case 'close-modal':
+      setState({ modal: null });
+      render();
+      break;
+    case 'save-student': {
+      const v = (id) => document.getElementById(id)?.value.trim() || null;
+      const name = v('ns-name');
+      if (!name) { document.getElementById('ns-name')?.focus(); break; }
+      const logs_by_hand = document.querySelector('input[name="ns-mode"]:checked')?.value !== 'app';
+      withRefresh(async () => {
+        await addEmployee({ name, city: v('ns-city'), phone: v('ns-phone'), bank_name: v('ns-bank'), bank_sort_code: v('ns-sort'), bank_account_number: v('ns-acct'), logs_by_hand });
+        setState({ modal: null });
+      });
+      break;
+    }
+    case 'save-manual-job': {
+      const v = (id) => document.getElementById(id)?.value.trim() || '';
+      const amount = Number(v('mj-amount').replace(/[^0-9.]/g, ''));
+      const green_waste = document.querySelector('input[name="mj-gw"]:checked')?.value === '1';
+      const employee_id = v('mj-emp');
+      let client_id = v('mj-client');
+      const date = v('mj-date');
+      const start = v('mj-start') || '10:00';
+      const missing = !employee_id ? 'mj-emp' : !client_id ? 'mj-client' : (client_id === '__new' && !v('mj-new-name')) ? 'mj-new-name' : !date ? 'mj-date' : !(amount > 0) ? 'mj-amount' : null;
+      if (missing) { const el = document.getElementById(missing); el?.focus(); el?.reportValidity?.(); break; }
+      const f = manualJobFigures(amount, green_waste, state.db.settings);
+      const [sh, sm] = start.split(':').map(Number);
+      const endMins = Math.min(23 * 60 + 55, sh * 60 + sm + f.mins);
+      const end_time = `${String(Math.floor(endMins / 60)).padStart(2, '0')}:${String(endMins % 60).padStart(2, '0')}`;
+      const id = t.dataset.id || null;
+      withRefresh(async () => {
+        if (client_id === '__new') client_id = await addClient({ name: v('mj-new-name'), address: v('mj-new-addr') || null, primary_employee_id: employee_id, date });
+        await saveManualJob(id, {
+          employee_id, client_id, date, start_time: start, end_time, green_waste,
+          card_amount: amount, client_charge: Math.round(amount * 100) / 100, pay_amount: Math.round(f.pay * 100) / 100,
+          notes: v('mj-notes') || null,
+        });
+        setState({ modal: null });
+      });
+      break;
+    }
     case 'save-bank': {
       const id = t.dataset.id;
       const bank_name = document.getElementById(`bank-name-${id}`)?.value.trim() || null;
@@ -334,6 +390,13 @@ function onClick(e) {
 function onChange(e) {
   const t = e.target.closest('[data-act]');
   if (!t) return;
+  if (t.dataset.act === 'mj-calc') { refreshManualFigures(root, state.db.settings); return; }
+  if (t.dataset.act === 'mj-client') {
+    const box = document.getElementById('mj-new-client');
+    if (box) box.style.display = t.value === '__new' ? 'grid' : 'none';
+    if (t.value === '__new') document.getElementById('mj-new-name')?.focus();
+    return;
+  }
   if (t.dataset.act === 'cal-view') {
     setState({ calView: t.dataset.view });
     render();
@@ -343,6 +406,7 @@ function onChange(e) {
 function onInput(e) {
   const t = e.target.closest('[data-act]');
   if (!t) return;
+  if (t.dataset.act === 'mj-calc') { refreshManualFigures(root, state.db.settings); return; }
   if (t.dataset.act === 'search-homeowners') {
     setState({ homeownerSearch: t.value });
     render();

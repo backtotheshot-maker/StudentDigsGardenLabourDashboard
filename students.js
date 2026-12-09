@@ -25,6 +25,7 @@ function studentList(state) {
         <div style="display:flex;align-items:center;gap:8px">
           <span style="${dotStyle}"></span>
           <span style="font-family:var(--font-heading);font-weight:800;font-size:15px">${escapeHtml(e.name)}</span>
+          ${e.logs_by_hand ? '<span style="margin-left:auto;font-size:10px;font-weight:800;background:var(--color-accent);color:var(--color-bg);padding:2px 6px">By hand</span>' : ''}
         </div>
         <span style="font-size:11px;color:var(--color-neutral-700)">${escapeHtml(e.city || '—')} · ${escapeHtml(e.course || '—')}</span>
         <span style="font-size:12px">${thisWeek}</span>
@@ -37,8 +38,13 @@ function studentList(state) {
 
   return `
     <div>
-      <h1 style="font-size:32px;margin:0 0 2px">Students</h1>
-      <p style="margin:0 0 16px;font-size:13px;color:var(--color-neutral-700)">${state.db.employees.length} on the books${cityLine ? ' · ' + cityLine : ''}</p>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <h1 style="font-size:32px;margin:0 0 2px">Students</h1>
+          <p style="margin:0 0 16px;font-size:13px;color:var(--color-neutral-700)">${state.db.employees.length} on the books${cityLine ? ' · ' + cityLine : ''}</p>
+        </div>
+        <button class="btn btn-primary" data-act="open-add-student">+ Add student</button>
+      </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${cards || '<p style="color:var(--color-neutral-700)">No students yet.</p>'}</div>
     </div>`;
 }
@@ -61,7 +67,7 @@ function studentDetail(state) {
     const { tone, label } = statusTone(j.stage);
     return `
       <div data-act="select-job" data-id="${j.id}" style="display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--color-divider);flex-wrap:wrap;cursor:pointer">
-        <span style="flex:1 1 140px;font-size:14px">${escapeHtml(j.homeowner?.name || '—')}<span style="display:block;font-size:11px;color:var(--color-neutral-700)">${dayLabel(j.date)} · ${escapeHtml(workLabel(j))}</span></span>
+        <span style="flex:1 1 140px;font-size:14px">${escapeHtml(j.homeowner?.name || '—')}<span style="display:block;font-size:11px;color:var(--color-neutral-700)">${dayLabel(j.date)} · ${escapeHtml(workLabel(j))}${j.manual ? ' · added by you' : ''}</span></span>
         <span style="font-size:12px">${hours(j.hours)}</span>
         <span style="font-size:13px;font-family:var(--font-heading);font-weight:800">${money(j.pay)}</span>
         <span style="${tagStyle(tone)}">${label}</span>
@@ -79,9 +85,10 @@ function studentDetail(state) {
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--color-divider);padding-bottom:12px">
         <div>
           <h1 style="font-size:34px;margin:0 0 2px">${escapeHtml(e.name)}</h1>
-          <p style="margin:0;font-size:13px;color:var(--color-neutral-700)">${escapeHtml(e.city || '—')} · ${escapeHtml(e.course || '—')} · ${money(EMPLOYEE_PAY_RATE)}/hr · ${escapeHtml(e.phone || '—')} · ${bank}</p>
+          <p style="margin:0;font-size:13px;color:var(--color-neutral-700)">${escapeHtml(e.city || '—')} · ${escapeHtml(e.course || '—')} · ${money(EMPLOYEE_PAY_RATE)}/hr${e.logs_by_hand ? ' · logs by hand' : ''} · ${escapeHtml(e.phone || '—')} · ${bank}</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${e.logs_by_hand ? `<button class="btn btn-secondary" data-act="open-manual-job" data-emp="${e.id}">+ Log a job</button>` : ''}
           <button class="btn btn-primary" data-act="nav" data-screen="payments">Pay ${money(s.owed.pay)}</button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { EMPLOYEE_PAY_RATE, CLIENT_CHARGE_RATE } from './config.js';
 // Pure selectors over the loaded db + local draft state. Screens call these
 // instead of poking at raw rows, so the money/status rules live in one place.
 
@@ -387,4 +388,29 @@ export function fuelDue(db, jobs) {
     .map((j) => ({ job: j, f: fuel.byJob[j.id] }))
     .filter(({ f }) => f && !f.missing && f.amount > 0)
     .map(({ job, f }) => ({ job, miles: f.miles, amount: f.amount }));
+}
+
+// ---- jobs logged by hand -------------------------------------------------------
+// From the amount taken on the card: take off the green waste charge if it
+// was included, divide what's left by the £16/hr client rate to get the hours
+// (rounded to the nearest 5 minutes, the same steps the app uses), then pay
+// the student £14/hr for those hours plus the green waste bonus.
+export function manualJobFigures(amount, greenWaste, settings = {}) {
+  const rate = CLIENT_CHARGE_RATE;
+  const payRate = EMPLOYEE_PAY_RATE;
+  const gwCharge = Number(settings.green_waste_charge ?? 10);
+  const gwPayAmt = Number(settings.green_waste_pay ?? 8);
+  const amt = Math.max(0, Number(amount) || 0);
+  const labour = amt - (greenWaste ? gwCharge : 0);
+  const rawMins = Math.max(0, (labour / rate) * 60);
+  const mins = Math.round(rawMins / 5) * 5;
+  const hours = mins / 60;
+  const basePay = hours * payRate;
+  const gwPay = greenWaste ? gwPayAmt : 0;
+  const pay = basePay + gwPay;
+  const hoursLabel = `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
+  let warn = '';
+  if (amt && labour < 0) warn = `That's less than the £${gwCharge.toFixed(1)} green waste charge. Check the amount, or switch green waste off.`;
+  else if (amt && Math.abs(rawMins - mins) > 0.5) warn = `That amount doesn't split into exact 5-minute blocks at £${rate.toFixed(1)}/hr, so it's rounded to ${hoursLabel}. Was it an older £15.0/hr client, or a tip?`;
+  return { amount: amt, labour, mins, hours, hoursLabel, basePay, gwPay, gwCharge, pay, profit: amt - pay, rate, payRate, warn };
 }

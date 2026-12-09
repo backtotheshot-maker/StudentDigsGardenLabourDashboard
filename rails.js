@@ -85,6 +85,7 @@ function jobPanel(j, state) {
     { label: 'Your margin', value: money(j.billed - j.pay) },
     { label: 'Status', value: `<span style="${tagStyle(tone)}">${label}</span>` },
   ];
+  if (j.manual) facts.push({ label: 'Logged', value: `By you · ${money(Number(j.card_amount ?? j.billed))} on card${j.green_waste ? ' incl. green waste' : ''}` });
   if (f) facts.push({ label: 'Fuel allowance', value: f.missing ? 'Add a postcode to their address' : `${hours(f.miles).replace(' hrs', ' mi')} · ${money(f.amount)}` });
   const action = j.stage === 'done' ? 'Pay this job' : 'Payment run';
   return `
@@ -99,6 +100,7 @@ function jobPanel(j, state) {
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
       <button class="btn btn-primary" data-act="nav" data-screen="payments">${action}</button>
       ${j.employee ? `<button class="btn btn-secondary" data-act="open-student" data-id="${j.employee.id}">Student</button>` : ''}
+      ${j.manual ? `<button class="btn btn-secondary" data-act="open-manual-job" data-job="${j.id}">Edit</button>` : ''}
     </div>
   </div>`;
 }

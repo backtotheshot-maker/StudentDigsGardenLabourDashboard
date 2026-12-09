@@ -213,6 +213,34 @@ more in it than fits on screen, it scrolls on its own. On narrow screens
 (under 1000px wide), where the columns stack, they go back to scrolling
 normally. This is the `.rail-fixed` class at the bottom of `modernist.css`.
 
+## Students who log by hand (no app)
+
+For students who can't use the app (e.g. on Android):
+
+- **Students → + Add student** opens a pop-up (the page itself is unchanged
+  until you press it): name, city, phone, bank, and "How do they log their
+  work? In the app / By hand". By-hand students get a **By hand** tag
+  (`employees.logs_by_hand`).
+- **+ Log a job** on a by-hand student's page, or **+ Log a job by hand** on
+  the Jobs page, opens the job pop-up: student, homeowner (or + New
+  homeowner with an address/postcode), date, start time, **the amount taken
+  on the card**, and whether it included **green waste**. It works out, as
+  you type: amount − £10 green waste charge (if ticked) ÷ £16/hr = hours,
+  rounded to the nearest 5 minutes; pay = hours × £14 + £8 green waste bonus.
+  If the amount doesn't divide evenly it warns you (e.g. an old £15/hr
+  client).
+- Saving creates the job already **completed and confirmed**
+  (`jobs.manual = true`, `card_amount` = what was taken, `client_charge` =
+  the same, `pay_amount` = the worked-out pay; end time = start + hours). It
+  then behaves like any app job: red "Done, unpaid" on the calendar,
+  "Added by you" in the Jobs list, straight onto the student's card in
+  Payments, and counted in earnings.
+- Opening a hand-logged job in the right panel shows an **Edit** button to
+  fix the amount or green waste; the pay is worked out again.
+
+The forms are in `manual.js`; the sums are `manualJobFigures()` in
+`derive.js`. The app's `jobs.status` values are untouched (only 'completed').
+
 ## Fuel allowance (Sam Reeve's jobs)
 
 The Jobs list has a **Fuel** column showing, for each of Sam Reeve's jobs,
