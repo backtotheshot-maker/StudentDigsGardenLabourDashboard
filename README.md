@@ -213,6 +213,15 @@ more in it than fits on screen, it scrolls on its own. On narrow screens
 (under 1000px wide), where the columns stack, they go back to scrolling
 normally. This is the `.rail-fixed` class at the bottom of `modernist.css`.
 
+## Editing a homeowner
+
+Every row on the Homeowners page has an **Edit** button. It opens a pop-up
+to change their name, address, city, their student, phone, email, best way
+to contact, where they found us, and work notes. If the address changes,
+their saved location is cleared and the new postcode is looked up straight
+away, so the fuel allowance uses the new address. Changing "their student"
+also moves them in the To chase panel and on the students' pages.
+
 ## Students who log by hand (no app)
 
 For students who can't use the app (e.g. on Android):

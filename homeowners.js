@@ -27,6 +27,7 @@ export function renderHomeowners(state) {
       <td style="text-align:right">${jobCount}</td>
       <td style="text-align:right;font-family:var(--font-heading);font-weight:800">${money(billed)}</td>
       <td>${c.source ? `<span style="${tagStyle(c.source === 'Referral' ? 'good' : 'flat')}">${escapeHtml(c.source)}</span>` : ''}</td>
+      <td style="text-align:right"><button class="btn btn-ghost" data-act="open-edit-homeowner" data-id="${c.id}" aria-label="Edit ${escapeHtml(c.name)}">Edit</button></td>
     </tr>`).join('');
 
   return `
@@ -39,9 +40,9 @@ export function renderHomeowners(state) {
         <input class="input" style="width:190px" placeholder="Search homeowners" data-act="search-homeowners" value="${escapeHtml(state.homeownerSearch || '')}">
       </div>
       <div style="overflow-x:auto;border-top:2px solid var(--color-divider)">
-        <table class="table" style="min-width:700px">
-          <thead><tr><th>Homeowner</th><th>Their student</th><th>Work</th><th>Last visit</th><th style="text-align:right">Jobs</th><th style="text-align:right">Billed</th><th>Source</th></tr></thead>
-          <tbody>${trs || `<tr><td colspan="7" style="padding:16px 0;color:var(--color-neutral-700)">No homeowners match.</td></tr>`}</tbody>
+        <table class="table" style="min-width:760px">
+          <thead><tr><th>Homeowner</th><th>Their student</th><th>Work</th><th>Last visit</th><th style="text-align:right">Jobs</th><th style="text-align:right">Billed</th><th>Source</th><th></th></tr></thead>
+          <tbody>${trs || `<tr><td colspan="8" style="padding:16px 0;color:var(--color-neutral-700)">No homeowners match.</td></tr>`}</tbody>
         </table>
       </div>
     </div>`;

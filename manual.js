@@ -145,3 +145,35 @@ export function refreshManualFigures(root, settings) {
   const w = root.querySelector('#mj-o-warn');
   if (w) { w.textContent = f.warn; w.style.display = f.warn ? '' : 'none'; }
 }
+
+// ---- Edit homeowner -------------------------------------------------------------
+const SOURCES = ['Nextdoor', 'Facebook group', 'Referral', 'Instagram', 'TikTok', 'Other'];
+const CONTACTS = ['Phone call', 'Text', 'WhatsApp', 'Email'];
+
+export function renderEditHomeownerModal(state) {
+  const c = state.db.clients.find((x) => x.id === state.modal.clientId);
+  if (!c) return '';
+  const opts = (list, current, blank) => {
+    const all = current && !list.includes(current) ? [current, ...list] : list;
+    return `<option value="">${blank}</option>` + all.map((v) => `<option ${v === current ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('');
+  };
+  const students = state.db.employees
+    .map((e) => `<option value="${e.id}" ${e.id === c.primary_employee_id ? 'selected' : ''}>${escapeHtml(e.name)}</option>`).join('');
+  const val = (v) => escapeHtml(v ?? '');
+  return overlay(`
+    ${header('Edit homeowner', 'close-modal')}
+    <label style="${field}">Name<input class="input" id="eh-name" value="${val(c.name)}" autocomplete="off"></label>
+    <label style="${field}">Address (include the postcode)<input class="input" id="eh-address" value="${val(c.address)}" placeholder="e.g. 9 Rydon Park, Exeter EX2 7HW"></label>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <label style="${field}">City<input class="input" id="eh-city" value="${val(c.city)}"></label>
+      <label style="${field}">Their student<select class="input" id="eh-student"><option value="">No one yet</option>${students}</select></label>
+      <label style="${field}">Phone<input class="input" id="eh-phone" value="${val(c.phone)}" placeholder="07…"></label>
+      <label style="${field}">Email<input class="input" id="eh-email" type="email" value="${val(c.email)}"></label>
+      <label style="${field}">Best way to contact<select class="input" id="eh-contact">${opts(CONTACTS, c.preferred_contact, '—')}</select></label>
+      <label style="${field}">Where they found us<select class="input" id="eh-source">${opts(SOURCES, c.source, '—')}</select></label>
+    </div>
+    <label style="${field}">Work / notes<textarea class="input" id="eh-notes" rows="3" style="resize:vertical;min-height:72px;padding-top:8px">${val(c.notes)}</textarea></label>
+    <p style="margin:0;font-size:12px;color:var(--color-neutral-700)">If you change the address, their location for the fuel allowance updates when you save.</p>
+    <button class="btn btn-primary btn-block" data-act="save-homeowner" data-id="${c.id}">Save changes</button>
+  `, 'close-modal');
+}

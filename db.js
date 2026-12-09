@@ -200,3 +200,11 @@ export async function saveManualJob(id, row) {
   const { error } = await q;
   if (error) throw error;
 }
+
+// Edits a homeowner. If the address changed, their saved location is cleared
+// so locateHomeowners() looks the new postcode up (for the fuel allowance).
+export async function updateClient(id, fields, addressChanged) {
+  const row = addressChanged ? { ...fields, lat: null, lng: null } : fields;
+  const { error } = await client.from('clients').update(row).eq('id', id);
+  if (error) throw error;
+}

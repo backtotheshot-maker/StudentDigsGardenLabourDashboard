@@ -1,4 +1,4 @@
-import { fetchAll, locateHomeowners, addEmployee, addClient, saveManualJob, markJobDone, setReview, confirmAll as dbConfirmAll, nudgeHandover, sendPaymentRun, updateEmployeeBank, addExpense, stopExpense, deleteExpense } from './db.js';
+import { fetchAll, locateHomeowners, addEmployee, addClient, saveManualJob, updateClient, markJobDone, setReview, confirmAll as dbConfirmAll, nudgeHandover, sendPaymentRun, updateEmployeeBank, addExpense, stopExpense, deleteExpense } from './db.js';
 import { enrichJobs, readySummary, paymentGroups, fuelDue } from './derive.js';
 import { state, setState, goScreen } from './state.js';
 import { renderLeftRail, renderRightRail } from './rails.js';
@@ -10,7 +10,7 @@ import { renderPayments } from './payments.js';
 import { renderStudents } from './students.js';
 import { renderHomeowners } from './homeowners.js';
 import { signOut } from './auth.js';
-import { renderAddStudentModal, renderManualJobModal, refreshManualFigures } from './manual.js';
+import { renderAddStudentModal, renderManualJobModal, refreshManualFigures, renderEditHomeownerModal } from './manual.js';
 import { manualJobFigures } from './derive.js';
 import { escapeHtml, toDate } from './utils.js';
 
@@ -93,7 +93,8 @@ function render() {
       </div>
     </div>
     ${state.modal?.type === 'add-student' ? renderAddStudentModal(state) : ''}
-    ${state.modal?.type === 'manual-job' ? renderManualJobModal(state) : ''}`;
+    ${state.modal?.type === 'manual-job' ? renderManualJobModal(state) : ''}
+    ${state.modal?.type === 'edit-homeowner' ? renderEditHomeownerModal(state) : ''}`;
 
   if (focusKey) {
     const toFocus = root.querySelector(`[data-act="${focusKey}"]`);
@@ -259,6 +260,30 @@ function onClick(e) {
       render();
       document.getElementById('mj-amount')?.focus();
       break;
+    case 'open-edit-homeowner':
+      setState({ modal: { type: 'edit-homeowner', clientId: t.dataset.id } });
+      render();
+      document.getElementById('eh-name')?.focus();
+      break;
+    case 'save-homeowner': {
+      const v = (id) => { const x = document.getElementById(id)?.value.trim(); return x ? x : null; };
+      const name = v('eh-name');
+      if (!name) { document.getElementById('eh-name')?.focus(); break; }
+      const before = state.db.clients.find((c) => c.id === t.dataset.id);
+      const address = v('eh-address');
+      const fields = {
+        name, address, city: v('eh-city'), phone: v('eh-phone'), email: v('eh-email'),
+        preferred_contact: v('eh-contact'), source: v('eh-source'), notes: v('eh-notes'),
+        primary_employee_id: v('eh-student'),
+      };
+      withRefresh(async () => {
+        await updateClient(t.dataset.id, fields, (before?.address || null) !== address);
+        setState({ modal: null });
+        // Look up the new postcode straight away so fuel figures stay right.
+        if ((before?.address || null) !== address) await locateHomeowners(state.db.clients.map((c) => (c.id === t.dataset.id ? { ...c, address, lat: null, lng: null } : c))).catch(() => {});
+      });
+      break;
+    }
     case 'close-modal':
       setState({ modal: null });
       render();
