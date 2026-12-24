@@ -213,6 +213,34 @@ more in it than fits on screen, it scrolls on its own. On narrow screens
 (under 1000px wide), where the columns stack, they go back to scrolling
 normally. This is the `.rail-fixed` class at the bottom of `modernist.css`.
 
+## Connections tab
+
+A map of the business: **cities** in boxes along the top, each city's
+**students** listed down beneath it, and each student's **homeowners**
+fanning out to the right. Students with homeowners get bigger boxes.
+
+- **Drag** to move around; **scroll or pinch** over the map to zoom (only the
+  map zooms; the page never scrolls or zooms from there); **+ / −** buttons,
+  and the % button fits everything back in view.
+- **Hover** a box and it pops up slightly; boxes drift gently all the time.
+- **Click any box** (or Tab to it and press Enter): the map zooms smoothly
+  onto it and the box grows into a **fact file**: for a city its students,
+  homeowners, jobs and money; for a student their jobs, hours, earnings, what
+  they're still owed, latest jobs and homeowners; for a homeowner their
+  visits, billing, last/first visit, contact, fuel for the drive (Sam's
+  homeowners) and notes. Buttons in the card jump to linked fact files, pay
+  the student, open their Students page, log a job (by-hand students) or edit
+  the homeowner. ✕, Escape or clicking outside shrinks it back and zooms out.
+- Anything **new since you last opened the tab** (a city, student or
+  homeowner) springs in with its line drawing itself.
+
+Where things go comes from the data: a student's city is `employees.city`
+(students with none sit under a dashed "No city yet" box), and homeowners
+hang off their student (`clients.primary_employee_id`). Students listed in
+`CONNECTIONS_HIDDEN_EMPLOYEE_IDS` in `config.js` (Oli Charlton, Joe Randolph,
+the filler test account) and inactive students are left off. The code is
+`connections.js`; styles are under "Connections tab" in `modernist.css`.
+
 ## Editing a homeowner
 
 Every row on the Homeowners page has an **Edit** button. It opens a pop-up

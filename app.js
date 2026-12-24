@@ -10,6 +10,7 @@ import { renderPayments } from './payments.js';
 import { renderStudents } from './students.js';
 import { renderHomeowners } from './homeowners.js';
 import { signOut } from './auth.js';
+import { renderConnections, mountConnections, resetConnections } from './connections.js';
 import { renderAddStudentModal, renderManualJobModal, refreshManualFigures, renderEditHomeownerModal } from './manual.js';
 import { manualJobFigures } from './derive.js';
 import { escapeHtml, toDate } from './utils.js';
@@ -46,7 +47,7 @@ async function refresh() {
 function onHashChange() {
   const m = location.hash.match(/^#\/(\w+)/);
   const screen = m ? m[1] : 'home';
-  const valid = ['home', 'calendar', 'handovers', 'jobs', 'payments', 'students', 'homeowners'];
+  const valid = ['home', 'calendar', 'handovers', 'jobs', 'payments', 'students', 'homeowners', 'connections'];
   setState({ screen: valid.includes(screen) ? screen : 'home' });
   render();
 }
@@ -75,6 +76,7 @@ function render() {
     payments: renderPayments,
     students: renderStudents,
     homeowners: renderHomeowners,
+    connections: renderConnections,
   }[state.screen](state);
 
   const errorBanner = state.actionError ? `
@@ -89,12 +91,14 @@ function render() {
       <div style="display:flex;align-items:stretch;flex-wrap:wrap;flex:1">
         ${renderLeftRail(state)}
         <section style="flex:1 1 560px;min-width:0;padding:16px 24px 32px">${centre}</section>
-        ${renderRightRail(state)}
+        ${state.screen === 'connections' ? '' : renderRightRail(state)}
       </div>
     </div>
     ${state.modal?.type === 'add-student' ? renderAddStudentModal(state) : ''}
     ${state.modal?.type === 'manual-job' ? renderManualJobModal(state) : ''}
     ${state.modal?.type === 'edit-homeowner' ? renderEditHomeownerModal(state) : ''}`;
+
+  if (state.screen === 'connections') mountConnections(root);
 
   if (focusKey) {
     const toFocus = root.querySelector(`[data-act="${focusKey}"]`);
@@ -128,6 +132,7 @@ function onClick(e) {
 
   switch (act) {
     case 'nav':
+      if (t.dataset.screen !== state.screen) resetConnections();
       goScreen(t.dataset.screen);
       render();
       break;

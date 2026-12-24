@@ -19,3 +19,12 @@ export const CLIENT_CHARGE_RATE = 16;
 // or empty it ([]) to show everyone again. The Handovers page itself still
 // shows every handover.
 export const CHASE_EMPLOYEE_IDS = ['eaf316d3-8412-4779-84d4-04fd4769655d']; // Joe Hammond
+
+// Students left off the Connections tab (by employee id). Currently: Oli
+// Charlton, Joe Randolph and the "Oli Brown (filler)" test account. Remove an
+// id to show that student again.
+export const CONNECTIONS_HIDDEN_EMPLOYEE_IDS = [
+  '02b680c5-efe2-42de-a294-5042065fe732', // Oli Charlton
+  '938a2176-2494-4b58-b1ab-d9c69e228856', // Joe Randolph
+  '5351e07c-1a00-4ef3-9cbd-68cd5c4aa579', // Oli Brown (filler)
+];

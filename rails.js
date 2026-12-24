@@ -10,6 +10,7 @@ const NAV = [
   { screen: 'payments', label: 'Payments' },
   { screen: 'students', label: 'Students' },
   { screen: 'homeowners', label: 'Homeowners' },
+  { screen: 'connections', label: 'Connections' },
 ];
 
 export function renderLeftRail(state) {
