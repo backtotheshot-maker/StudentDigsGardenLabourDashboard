@@ -307,6 +307,10 @@ textarea.input { min-height: 90px; resize: vertical; }
 /* ---- Connections tab ------------------------------------------------------ */
 .cn-stage { position: relative; height: calc(100vh - 150px); min-height: 520px; border: 1px solid rgba(27,74,49,0.18); background: #fcfbf8; overflow: hidden; overscroll-behavior: contain; touch-action: none; cursor: grab; }
 .cn-stage.is-dragging { cursor: grabbing; }
+/* Dragging the map never highlights text (the fact file's text can still be selected). */
+.cn-stage { -webkit-user-select: none; user-select: none; }
+.cn-card { -webkit-user-select: text; user-select: text; }
+body.cn-dragging { -webkit-user-select: none; user-select: none; }
 .cn-stage svg { display: block; }
 .cn-stage text { font-family: var(--font-heading); pointer-events: none; }
 .cn-node { cursor: pointer; outline: none; }

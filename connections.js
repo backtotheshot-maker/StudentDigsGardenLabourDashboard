@@ -349,7 +349,10 @@ export function mountConnections(root) {
   let drag = null;
   svg.addEventListener('pointerdown', (e) => {
     if (openId || e.target.closest('.cn-node')) return;
+    e.preventDefault(); // stop the browser starting a text selection
     cancelAnimationFrame(raf);
+    window.getSelection?.().removeAllRanges();
+    document.body.classList.add('cn-dragging');
     drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
     svg.setPointerCapture(e.pointerId);
     stage.classList.add('is-dragging');
@@ -359,7 +362,7 @@ export function mountConnections(root) {
     view = { ...view, tx: drag.tx + (e.clientX - drag.x), ty: drag.ty + (e.clientY - drag.y) };
     apply();
   });
-  const endDrag = () => { drag = null; stage.classList.remove('is-dragging'); };
+  const endDrag = () => { drag = null; stage.classList.remove('is-dragging'); document.body.classList.remove('cn-dragging'); };
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
 
